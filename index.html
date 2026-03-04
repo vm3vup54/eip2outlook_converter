@@ -1,0 +1,394 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Outlook 聯絡人轉檔工具（離線）</title>
+  <style>
+    :root {
+      --bg:#0b1020;
+      --card:#111a33;
+      --text:#e9eeff;
+      --btn:#4d7cff;
+      --btn2:#2dd4bf;
+      --shadow: 0 10px 30px rgba(0,0,0,.35);
+      --radius: 18px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", "PingFang TC", "Noto Sans TC", Arial, sans-serif;
+      background: radial-gradient(1200px 600px at 20% 10%, rgba(77,124,255,.25), transparent 60%),
+                  radial-gradient(900px 500px at 80% 30%, rgba(45,212,191,.18), transparent 55%),
+                  var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+    }
+    .card {
+      width: min(680px, 100%);
+      background: rgba(17,26,51,.92);
+      border: 1px solid rgba(255,255,255,.08);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 26px;
+    }
+    h1 {
+      font-size: 22px;
+      margin: 0 0 8px 0;
+    }
+    .sub {
+      margin: 0 0 18px 0;
+      color: rgba(233,238,255,.82);
+      line-height: 1.6;
+      font-size: 14px;
+    }
+    .row {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+      margin-top: 10px;
+    }
+    .btn {
+      appearance: none;
+      border: 0;
+      border-radius: 14px;
+      padding: 14px 16px;
+      font-size: 16px;
+      font-weight: 800;
+      cursor: pointer;
+      width: 100%;
+      transition: transform .06s ease, opacity .15s ease;
+      color: #081022;
+    }
+    .btn:active { transform: translateY(1px); }
+    .btn.primary { background: linear-gradient(135deg, var(--btn), #87a7ff); }
+    .btn.good { background: linear-gradient(135deg, var(--btn2), #89f7e6); }
+    .btn:disabled { opacity: .45; cursor: not-allowed; }
+    input[type=file] { display:none; }
+
+    .filebox {
+      background: rgba(255,255,255,.06);
+      border: 1px solid rgba(255,255,255,.10);
+      border-radius: 14px;
+      padding: 12px 14px;
+      display: none;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .filemeta {
+      display: grid;
+      gap: 4px;
+      min-width: 0;
+    }
+    .filename {
+      font-weight: 800;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-size: 14px;
+    }
+    .hint {
+      color: rgba(233,238,255,.72);
+      font-size: 12px;
+    }
+    .pill {
+      font-size: 12px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,.14);
+      background: rgba(255,255,255,.05);
+      color: rgba(233,238,255,.85);
+      white-space: nowrap;
+    }
+    .msg {
+      padding: 12px 14px;
+      border-radius: 14px;
+      background: rgba(255,255,255,.06);
+      border: 1px solid rgba(255,255,255,.10);
+      font-size: 13px;
+      line-height: 1.5;
+      display: none;
+    }
+    .msg.show { display:block; }
+    .msg.err {
+      border-color: rgba(255,107,107,.35);
+      background: rgba(255,107,107,.10);
+    }
+    .msg.ok {
+      border-color: rgba(45,212,191,.35);
+      background: rgba(45,212,191,.10);
+    }
+    .foot {
+      margin-top: 14px;
+      color: rgba(233,238,255,.60);
+      font-size: 12px;
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Outlook 聯絡人轉檔工具（離線）</h1>
+    <p class="sub">只要兩步：上傳本署系統匯出的聯絡人 CSV → 下載 Outlook 可匯入的 CSV。<br/>（資料只在你的瀏覽器處理，不會上傳到任何地方。）</p>
+
+    <div class="row">
+      <label class="btn primary" for="fileInput">上傳 CSV</label>
+      <input id="fileInput" type="file" accept=".csv,text/csv" />
+
+      <div class="filebox" id="fileBox">
+        <div class="filemeta">
+          <div class="filename" id="fileName">—</div>
+          <div class="hint" id="fileHint">—</div>
+        </div>
+        <div class="pill" id="countPill">0 筆</div>
+      </div>
+
+      <button class="btn good" id="convertBtn" disabled>轉換並下載</button>
+      <div class="msg" id="msgBox"></div>
+    </div>
+
+  </div>
+
+<script>
+(() => {
+  const OUTLOOK_HEADERS = ["First Name", "Middle Name", "Last Name", "Title", "Suffix", "Nickname", "Given Yomi", "Surname Yomi", "E-mail Address", "E-mail 2 Address", "E-mail 3 Address", "Home Phone", "Home Phone 2", "Business Phone", "Business Phone 2", "Mobile Phone", "Car Phone", "Other Phone", "Primary Phone", "Pager", "Business Fax", "Home Fax", "Other Fax", "Company Main Phone", "Callback", "Radio Phone", "Telex", "TTY/TDD Phone", "IMAddress", "Job Title", "Department", "Company", "Office Location", "Manager's Name", "Assistant's Name", "Assistant's Phone", "Company Yomi", "Business Street", "Business City", "Business State", "Business Postal Code", "Business Country/Region", "Home Street", "Home City", "Home State", "Home Postal Code", "Home Country/Region", "Other Street", "Other City", "Other State", "Other Postal Code", "Other Country/Region", "Personal Web Page", "Spouse", "Schools", "Hobby", "Location", "Web Page", "Birthday", "Anniversary", "Notes"];
+  const MAP = {"名稱": "First Name", "電子郵件地址": "E-mail Address", "住家所在地址": "Home Street", "住家電話": "Home Phone", "行動電話": "Mobile Phone", "個人 Web 網頁": "Personal Web Page", "公司所在街名": "Business Street", "公司電話": "Business Phone", "公司傳真": "Business Fax", "呼叫器": "Pager", "公司": "Company"};
+
+  const fileInput = document.getElementById('fileInput');
+  const fileBox = document.getElementById('fileBox');
+  const fileName = document.getElementById('fileName');
+  const fileHint = document.getElementById('fileHint');
+  const countPill = document.getElementById('countPill');
+  const convertBtn = document.getElementById('convertBtn');
+  const msgBox = document.getElementById('msgBox');
+
+  let parsed = null;
+
+  function showMsg(text, type) {
+    msgBox.className = 'msg show ' + (type || '');
+    msgBox.textContent = text;
+  }
+  function clearMsg() {
+    msgBox.className = 'msg';
+    msgBox.textContent = '';
+  }
+
+  function safeDecode(buf, encoding) {
+    try {
+      return new TextDecoder(encoding, { fatal: false }).decode(buf);
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function normalizeNewlines(text) {
+    return text.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+  }
+
+  // CSV parser that supports commas, quotes, and newlines in quoted fields
+  function parseCSV(text) {
+    const rows = [];
+    let row = [];
+    let field = '';
+    let i = 0;
+    let inQuotes = false;
+
+    while (i < text.length) {
+      const c = text[i];
+
+      if (inQuotes) {
+        if (c === '"') {
+          if (text[i+1] === '"') {
+            field += '"';
+            i += 2;
+          } else {
+            inQuotes = false;
+            i++;
+          }
+        } else {
+          field += c;
+          i++;
+        }
+        continue;
+      }
+
+      if (c === '"') {
+        inQuotes = true;
+        i++;
+        continue;
+      }
+      if (c === ',') {
+        row.push(field);
+        field = '';
+        i++;
+        continue;
+      }
+      if (c === '\n') {
+        row.push(field);
+        field = '';
+        rows.push(row);
+        row = [];
+        i++;
+        continue;
+      }
+
+      field += c;
+      i++;
+    }
+
+    row.push(field);
+    // push last row if not fully empty
+    if (row.length > 1 || (row.length === 1 && row[0].trim() !== '')) {
+      rows.push(row);
+    }
+    return rows;
+  }
+
+  function hasExpectedHeader(h) {
+    return Array.isArray(h) && h.includes('名稱') && h.includes('電子郵件地址');
+  }
+
+  function detectDecode(buf) {
+    // Try UTF-8 first, then Big5
+    let t = safeDecode(buf, 'utf-8');
+    if (t) {
+      const rows = parseCSV(normalizeNewlines(t));
+      if (rows.length && hasExpectedHeader(rows[0])) return { text: t, enc: 'utf-8' };
+    }
+    t = safeDecode(buf, 'big5');
+    if (t) {
+      const rows = parseCSV(normalizeNewlines(t));
+      if (rows.length && hasExpectedHeader(rows[0])) return { text: t, enc: 'big5' };
+    }
+    return null;
+  }
+
+  function quoteCSV(v) {
+    if (v == null) return '';
+    const s = String(v);
+    return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  }
+
+  function buildOutRows(srcHeader, srcData) {
+    const idx = {};
+    srcHeader.forEach((h, i) => idx[h] = i);
+
+    if (idx['名稱'] == null || idx['電子郵件地址'] == null) {
+      throw new Error('欄位不符合本署匯出格式（缺少：名稱 / 電子郵件地址）。');
+    }
+
+    const outRows = [];
+    for (const r of srcData) {
+      if (!r || !r.length) continue;
+      const hasAny = r.some(x => (x || '').trim() !== '');
+      if (!hasAny) continue;
+
+      const out = {};
+      OUTLOOK_HEADERS.forEach(h => out[h] = '');
+
+      for (const [srcKey, outKey] of Object.entries(MAP)) {
+        const j = idx[srcKey];
+        if (j != null && j < r.length) out[outKey] = r[j] ?? '';
+      }
+
+      if (!out['First Name'] || String(out['First Name']).trim() === '') continue;
+      outRows.push(out);
+    }
+    return outRows;
+  }
+
+  function toOutlookCSV(outRows) {
+    const lines = [];
+    lines.push(OUTLOOK_HEADERS.map(quoteCSV).join(','));
+    for (const obj of outRows) {
+      lines.push(OUTLOOK_HEADERS.map(h => quoteCSV(obj[h] ?? '')).join(','));
+    }
+    return '\uFEFF' + lines.join('\r\n'); // UTF-8 BOM
+  }
+
+  function download(filename, text) {
+    const blob = new Blob([text], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  fileInput.addEventListener('change', async () => {
+    clearMsg();
+    parsed = null;
+    convertBtn.disabled = true;
+
+    const file = fileInput.files && fileInput.files[0];
+    if (!file) return;
+
+    fileBox.style.display = 'flex';
+    fileName.textContent = file.name;
+    fileHint.textContent = '讀取中…';
+    countPill.textContent = '—';
+
+    const buf = await file.arrayBuffer();
+    const decoded = detectDecode(buf);
+
+    if (!decoded) {
+      fileHint.textContent = '格式不符';
+      showMsg('這份 CSV 看起來不是「本署系統匯出的聯絡人檔」，請確認來源檔是否正確。', 'err');
+      return;
+    }
+
+    const rows = parseCSV(normalizeNewlines(decoded.text));
+    if (!rows.length) {
+      fileHint.textContent = '內容空白';
+      showMsg('檔案是空的（沒有任何資料列）。', 'err');
+      return;
+    }
+
+    const srcHeader = rows[0];
+    const srcData = rows.slice(1);
+
+    if (!hasExpectedHeader(srcHeader)) {
+      fileHint.textContent = '欄位不符';
+      showMsg('欄位名稱不符合本署匯出格式（缺少必要欄位）。', 'err');
+      return;
+    }
+
+    const count = srcData.filter(r => r && r.some(x => (x || '').trim() !== '')).length;
+    countPill.textContent = count + ' 筆';
+    fileHint.textContent = '已讀取';
+
+    parsed = { srcHeader, srcData, filename: file.name };
+    convertBtn.disabled = false;
+    showMsg('已就緒：按「轉換並下載」即可。', 'ok');
+  });
+
+  convertBtn.addEventListener('click', () => {
+    clearMsg();
+    if (!parsed) return;
+
+    try {
+      const outRows = buildOutRows(parsed.srcHeader, parsed.srcData);
+      if (!outRows.length) {
+        showMsg('沒有可匯出的聯絡人（可能全部空白或名稱欄位皆空）。', 'err');
+        return;
+      }
+      const outCsv = toOutlookCSV(outRows);
+      const base = parsed.filename.replace(/\.csv$/i, '') || 'contacts';
+      const outName = base + '_outlook_import.csv';
+      download(outName, outCsv);
+      showMsg('完成！已產生 ' + outRows.length + ' 筆聯絡人：' + outName, 'ok');
+    } catch (e) {
+      showMsg(e && e.message ? e.message : '轉換失敗，請確認檔案格式。', 'err');
+    }
+  });
+})();
+</script>
+</body>
+</html>
