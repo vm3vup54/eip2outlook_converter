@@ -156,8 +156,7 @@
 <script>
 (() => {
   const OUTLOOK_HEADERS = ["First Name", "Middle Name", "Last Name", "Title", "Suffix", "Nickname", "Given Yomi", "Surname Yomi", "E-mail Address", "E-mail 2 Address", "E-mail 3 Address", "Home Phone", "Home Phone 2", "Business Phone", "Business Phone 2", "Mobile Phone", "Car Phone", "Other Phone", "Primary Phone", "Pager", "Business Fax", "Home Fax", "Other Fax", "Company Main Phone", "Callback", "Radio Phone", "Telex", "TTY/TDD Phone", "IMAddress", "Job Title", "Department", "Company", "Office Location", "Manager's Name", "Assistant's Name", "Assistant's Phone", "Company Yomi", "Business Street", "Business City", "Business State", "Business Postal Code", "Business Country/Region", "Home Street", "Home City", "Home State", "Home Postal Code", "Home Country/Region", "Other Street", "Other City", "Other State", "Other Postal Code", "Other Country/Region", "Personal Web Page", "Spouse", "Schools", "Hobby", "Location", "Web Page", "Birthday", "Anniversary", "Notes"];
-  const MAP = {"名稱": "First Name", "電子郵件地址": "E-mail Address", "住家所在地址": "Home Street", "住家電話": "Home Phone", "行動電話": "Mobile Phone", "個人 Web 網頁": "Personal Web Page", "公司所在街名": "Business Street", "公司電話": "Business Phone", "公司傳真": "Business Fax", "呼叫器": "Pager", "公司": "Company"};
-
+  const MAP = {"名稱": "Last Name", "電子郵件地址": "E-mail Address", "住家所在地址": "Home Street", "住家電話": "Home Phone", "行動電話": "Mobile Phone", "個人 Web 網頁": "Personal Web Page", "公司所在街名": "Business Street", "公司電話": "Business Phone", "公司傳真": "Business Fax", "呼叫器": "Pager", "公司": "Company"};
   const fileInput = document.getElementById('fileInput');
   const fileBox = document.getElementById('fileBox');
   const fileName = document.getElementById('fileName');
@@ -295,7 +294,8 @@
         if (j != null && j < r.length) out[outKey] = r[j] ?? '';
       }
 
-      if (!out['First Name'] || String(out['First Name']).trim() === '') continue;
+            const nameVal = String((out['Last Name'] || out['First Name'] || '')).trim();
+      if (!nameVal) continue;
       outRows.push(out);
     }
     return outRows;
